@@ -1,0 +1,31 @@
+{
+  "name": "@flowformhq/vue-starter",
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "description": "Vue 3 starter kit for FlowForm — headless form and workflow engine",
+  "keywords": ["flowform", "vue", "forms", "surveys", "headless"],
+  "author": "FlowFormHQ",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/flowformhq/starter-kits",
+    "directory": "vue"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.4",
+    "typescript": "~5.7.3",
+    "vite": "^6.3.5",
+    "vue-tsc": "^2.2.8",
+    "@tailwindcss/vite": "^4.1.7",
+    "tailwindcss": "^4.1.7"
+  }
+}

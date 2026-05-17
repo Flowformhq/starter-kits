@@ -1,0 +1,28 @@
+{
+    "name": "flowformhq/livewire-starter",
+    "description": "Laravel Livewire starter kit for FlowForm — headless form and workflow engine",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["flowform", "laravel", "livewire", "forms", "surveys"],
+    "authors": [
+        { "name": "FlowFormHQ" }
+    ],
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "^11.0|^12.0|^13.0",
+        "livewire/livewire": "^3.0",
+        "guzzlehttp/guzzle": "^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "FlowFormHQ\\LivewireStarter\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "FlowFormHQ\\LivewireStarter\\LivewireStarterServiceProvider"
+            ]
+        }
+    }
+}
