@@ -10,8 +10,10 @@ export default function App() {
   const client = useMemo(() => {
     const baseUrl =
       import.meta.env.VITE_FLOWFORM_URL ?? "http://localhost:8000";
+    // Token is optional — public forms work without it.
+    // Set VITE_FLOWFORM_TOKEN only if your instance requires authentication.
     const token = import.meta.env.VITE_FLOWFORM_TOKEN as string | undefined;
-    return new FlowFormClient(baseUrl, token);
+    return new FlowFormClient(baseUrl, token || undefined);
   }, []);
 
   return (
