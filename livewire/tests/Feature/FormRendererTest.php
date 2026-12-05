@@ -99,3 +99,29 @@ test('non-scalar values sent by a tampered request are ignored', function () {
     expect(json_decode((string) $history[4]['request']->getBody(), true)['values'])
         ->toBe([['field_code' => 'email', 'value' => 'ada@example.com']]);
 });
+
+test('a tampered nested or whole-array value is ignored too', function (string $property, mixed $value) {
+    $history = [];
+    fakeFlowForm(mountResponses(), $history);
+
+    Livewire::test(FormRenderer::class, ['formUuid' => 'form-uuid'])
+        ->set($property, $value)
+        ->assertSet('values.name', '')
+        ->assertSee('Label name');
+})->with([
+    'nested path' => ['values.name.0', 'x'],
+    'whole array' => ['values', ['name' => ['x']]],
+]);
+
+test('a server error does not show the API message to visitors', function () {
+    $stack = GuzzleHttp\HandlerStack::create(new GuzzleHttp\Handler\MockHandler([
+        ...array_map(fn ($b) => new GuzzleHttp\Psr7\Response(200, [], json_encode($b)), mountResponses()),
+        new GuzzleHttp\Psr7\Response(500, [], json_encode(['message' => 'SQLSTATE[HY000]: secret internals'])),
+    ]));
+    app()->instance(FlowFormHQ\LivewireStarter\Http\FlowFormClient::class, new FlowFormHQ\LivewireStarter\Http\FlowFormClient('http://flowform.test', null, ['handler' => $stack]));
+
+    Livewire::test(FormRenderer::class, ['formUuid' => 'form-uuid'])
+        ->call('nextStep')
+        ->assertSet('actionError', 'Something went wrong. Please try again.')
+        ->assertDontSee('secret internals');
+});

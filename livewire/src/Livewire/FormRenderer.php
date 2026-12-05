@@ -3,6 +3,7 @@
 namespace FlowFormHQ\LivewireStarter\Livewire;
 
 use FlowFormHQ\LivewireStarter\Http\FlowFormClient;
+use GuzzleHttp\Exception\ClientException;
 use GuzzleHttp\Exception\GuzzleException;
 use GuzzleHttp\Exception\RequestException;
 use Livewire\Attributes\Computed;
@@ -41,10 +42,13 @@ class FormRenderer extends Component
         $this->init();
     }
 
-    public function updatedValues(mixed $value, string $key): void
+    // Checks every entry: a nested path (values.x.0) or a whole-array update can also plant an array.
+    public function updatedValues(): void
     {
-        if ($value !== null && ! is_scalar($value)) {
-            $this->values[$key] = '';
+        foreach ($this->values as $code => $value) {
+            if ($value !== null && ! is_scalar($value)) {
+                $this->values[$code] = '';
+            }
         }
     }
 
@@ -177,11 +181,13 @@ class FormRenderer extends Component
 
         try {
             $action();
-        } catch (RequestException $e) {
-            $body = $e->getResponse() ? json_decode((string) $e->getResponse()->getBody(), true) : null;
+        } catch (ClientException $e) {
+            $body = json_decode((string) $e->getResponse()->getBody(), true);
             $this->actionError = is_array($body) && is_string($body['message'] ?? null)
                 ? $body['message']
                 : 'Something went wrong. Please try again.';
+        } catch (RequestException) {
+            $this->actionError = 'Something went wrong. Please try again.';
         } catch (GuzzleException) {
             $this->actionError = 'Could not reach the form service. Please try again.';
         }
