@@ -96,7 +96,7 @@ describe('FlowFormClient', () => {
   })
 
   it('creates a submission anonymously', async () => {
-    global.fetch = mockFetch({ '/api/v1/submissions': SUBMISSION }) as typeof fetch
+    global.fetch = mockFetch({ '/api/v1/public/submissions': SUBMISSION }) as typeof fetch
 
     const res = await client.createSubmission('form-uuid')
     expect(res.data.uuid).toBe('sub-uuid')
@@ -107,7 +107,7 @@ describe('FlowFormClient', () => {
     const withValues = {
       data: { ...SUBMISSION_DETAIL.data, values: { name: 'Alice', email: 'alice@example.com' } },
     }
-    global.fetch = mockFetch({ '/api/v1/submissions/sub-uuid/values': withValues }) as typeof fetch
+    global.fetch = mockFetch({ '/api/v1/public/submissions/sub-uuid/values': withValues }) as typeof fetch
 
     const res = await client.storeValues('sub-uuid', [
       { field_code: 'name', value: 'Alice' },
@@ -118,7 +118,7 @@ describe('FlowFormClient', () => {
   })
 
   it('advances the step', async () => {
-    global.fetch = mockFetch({ '/api/v1/submissions/sub-uuid/advance': { current_step: 2 } }) as typeof fetch
+    global.fetch = mockFetch({ '/api/v1/public/submissions/sub-uuid/advance': { current_step: 2 } }) as typeof fetch
 
     const res = await client.advanceStep('sub-uuid')
     expect(res.current_step).toBe(2)
@@ -126,7 +126,7 @@ describe('FlowFormClient', () => {
 
   it('completes the submission', async () => {
     const completed = { data: { ...SUBMISSION.data, status: 'completed', progress_percentage: 100 } }
-    global.fetch = mockFetch({ '/api/v1/submissions/sub-uuid': completed }) as typeof fetch
+    global.fetch = mockFetch({ '/api/v1/public/submissions/sub-uuid': completed }) as typeof fetch
 
     const res = await client.updateSubmission('sub-uuid', { status: 'completed' })
     expect(res.data.status).toBe('completed')
@@ -164,6 +164,33 @@ describe('FlowFormClient', () => {
       const authHeader = (init?.headers as Record<string, string>)?.Authorization
       expect(authHeader).toBeUndefined()
     }
+  })
+
+  it('uses the authenticated routes and a Bearer header when given a token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(SUBMISSION) })
+    global.fetch = fetchMock as typeof fetch
+
+    await new FlowFormClient(BASE, 'secret-token').createSubmission('form-uuid')
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`${BASE}/api/v1/submissions`)
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer secret-token')
+  })
+
+  it('posts endpoint-mode submissions to /f/{slug}', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ success: true, message: 'Submission received', id: 'abc' }),
+    })
+    global.fetch = fetchMock as typeof fetch
+
+    const res = await client.submitEndpoint('contact', { email: 'a@example.com', message: 'Hi' })
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe(`${BASE}/api/v1/f/contact`)
+    expect(init.method).toBe('POST')
+    expect(JSON.parse(init.body as string)).toEqual({ email: 'a@example.com', message: 'Hi' })
+    expect(res.success).toBe(true)
   })
 
   it('throws FlowFormError on non-ok response', async () => {

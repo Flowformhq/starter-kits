@@ -3,27 +3,50 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "description": "React + Vite starter kit for FlowForm — headless form and workflow engine",
-  "keywords": ["flowform", "react", "vite", "typescript", "forms", "surveys", "starter-kit"],
+  "description": "React components and a typed client for FlowForm forms, plus a Vite starter app",
+  "keywords": [
+    "flowform",
+    "react",
+    "vite",
+    "typescript",
+    "forms",
+    "surveys",
+    "starter-kit"
+  ],
   "author": "FlowFormHQ",
   "repository": {
     "type": "git",
-    "url": "https://github.com/flowformhq/starter-kits",
+    "url": "git+https://github.com/Flowformhq/starter-kits.git",
     "directory": "react"
   },
   "homepage": "https://flowformhq.com",
+  "main": "./dist-lib/index.js",
+  "module": "./dist-lib/index.js",
+  "types": "./dist-lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist-lib/index.d.ts",
+      "import": "./dist-lib/index.js"
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist-lib",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:lib": "vite build --config vite.lib.config.ts && tsc -p tsconfig.lib.json",
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepack": "npm run build:lib"
   },
-  "dependencies": {
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-router-dom": "^7.14.0"
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.4",
@@ -32,19 +55,21 @@
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
+    "@vitest/coverage-v8": "^4.1.0",
     "eslint": "^9.39.4",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.4.0",
+    "jsdom": "^26.0.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "react-router-dom": "^7.14.0",
     "tailwindcss": "^4.2.2",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.0",
     "vite": "^8.0.4",
-    "vitest": "^3.0.0",
-    "jsdom": "^26.0.0",
-    "@vitest/coverage-v8": "^3.0.0"
+    "vitest": "^4.1.0"
   },
-  "files": ["src", "public", "index.html", "vite.config.ts", "tsconfig.json", "tsconfig.app.json", "tsconfig.node.json", "README.md", "LICENSE", ".env.example"],
   "publishConfig": {
     "access": "public"
   }

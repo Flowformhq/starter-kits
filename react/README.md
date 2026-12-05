@@ -15,64 +15,64 @@ A minimal React application that demonstrates how to integrate with a [FlowForm]
 ## Quick start
 
 ```bash
-# 1. Clone the starter-kits repo
-git clone https://github.com/flowformhq/starter-kits.git
-cd starter-kits/react
-
-# 2. Install dependencies
+npx degit Flowformhq/starter-kits/react my-flowform-app
+cd my-flowform-app
 npm install
-
-# 3. Configure your backend URL
-cp .env.example .env
-# Edit .env — set VITE_FLOWFORM_URL to your FlowForm instance.
-# VITE_FLOWFORM_TOKEN is optional (only needed for private forms).
-
-# 4. Start the dev server
-npm run dev
+cp .env.example .env    # set VITE_FLOWFORM_URL to your FlowForm instance
+npm run dev             # http://localhost:5173
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+The app needs no API token. It uses the engine's guest submission routes (`/api/v1/public/submissions/*`), which only reach unowned drafts. Never put an API token in a `VITE_` variable: it ends up in the browser bundle.
+
+## Use the components in your own app
+
+```bash
+npm install @flowformhq/starter-kit-react
+```
+
+```tsx
+import { FlowFormClient, FlowFormForm } from "@flowformhq/starter-kit-react";
+
+const client = new FlowFormClient("https://forms.example.com");
+
+export function Signup() {
+  return <FlowFormForm client={client} formUuid="your-form-uuid" />;
+}
+```
+
+The components are styled with Tailwind CSS classes. With Tailwind v4, add `@source "../node_modules/@flowformhq/starter-kit-react/dist-lib";` to your CSS so the classes are generated. Pass `backTo` and `renderLink` to show "back" links through your router.
+
+> The package is not on npm yet. Until it is, build it with `npm pack` in this directory and install the tarball.
 
 ## Agent quickstart
 
-Copy-paste this block to fetch a schema, submit values, and complete a form programmatically — no UI required.
-
 ```typescript
-import { FlowFormClient } from './src/lib/flowform';
+import { FlowFormClient } from "@flowformhq/starter-kit-react";
 
-const client = new FlowFormClient('https://your-flowform-instance.com');
-// No token needed for public forms. Pass a token as the second argument
-// if your instance requires authentication:
-// const client = new FlowFormClient('https://...', 'your-token');
+const client = new FlowFormClient("https://forms.example.com"); // no token in browser code
 
-// 1. Fetch the form schema (steps, fields, conditions)
-const { data: schema } = await client.getFormSchema('form-uuid');
+// A. Endpoint mode: one POST to a form endpoint (contact forms, sign-ups).
+await client.submitEndpoint("contact", { email: "alice@example.com", message: "Hi" });
 
-// 2. Create a draft submission (anonymous — no auth required for public forms)
+// B. Multi-step mode: schema-driven forms with steps and conditions.
+const { data: schema } = await client.getFormSchema("form-uuid");
 const { data: submission } = await client.createSubmission(schema.uuid);
-
-// 3. Store field values for the current step
 await client.storeValues(submission.uuid, [
-  { field_code: 'name',  value: 'Alice' },
-  { field_code: 'email', value: 'alice@example.com' },
+  { field_code: "name", value: "Alice" },
+  { field_code: "email", value: "alice@example.com" },
 ]);
-
-// 4. Evaluate conditions (get visible/required state for each field)
-const { data: fieldStates } = await client.getConditions(submission.uuid);
-
-// 5. Advance to the next step (repeat steps 3–5 for each step)
-await client.advanceStep(submission.uuid);
-
-// 6. Mark the submission complete
-await client.updateSubmission(submission.uuid, { status: 'completed' });
+const { data: fieldStates } = await client.getConditions(submission.uuid); // visible/required per field
+await client.advanceStep(submission.uuid);                                 // repeat per step
+await client.updateSubmission(submission.uuid, { status: "completed" });
 ```
+
+On a server you can pass a token as the second argument: `new FlowFormClient(url, token)`. The client then uses the authenticated `/api/v1/submissions/*` routes, which need a token with the `submissions:read` and `submissions:write` abilities.
 
 ## Environment variables
 
 | Variable | Required | Description | Default |
 |---|---|---|---|
 | `VITE_FLOWFORM_URL` | Yes | Base URL of your FlowForm backend (no trailing slash) | `http://localhost:8000` |
-| `VITE_FLOWFORM_TOKEN` | No | Bearer token — only needed for private forms | — |
 
 ## Running tests
 
@@ -80,7 +80,17 @@ await client.updateSubmission(submission.uuid, { status: 'completed' });
 npm test
 ```
 
-Tests use Vitest with jsdom. They mock `fetch` and assert the full anonymous submission round-trip against the FlowForm API contract.
+Unit tests mock `fetch` and check the API contract (guest and token routes, endpoint mode) and that every engine field type renders.
+
+The end-to-end test runs against a real instance and is skipped unless `FLOWFORM_E2E_URL` is set:
+
+```bash
+FLOWFORM_E2E_URL=http://localhost:8000 \
+FLOWFORM_E2E_FORM_UUID=<multi-step form uuid> \
+FLOWFORM_E2E_ENDPOINT_SLUG=<endpoint form slug> \
+FLOWFORM_E2E_TOKEN=<token with submissions:read, only used to verify the stored values> \
+npm test
+```
 
 ## Project structure
 
@@ -88,10 +98,13 @@ Tests use Vitest with jsdom. They mock `fetch` and assert the full anonymous sub
 src/
   lib/flowform.ts           # Zero-dependency TypeScript SDK client
   lib/flowform.test.ts      # Vitest tests for the SDK client
+  lib/flowform.e2e.test.ts  # Optional end-to-end test against a real instance
+  index.ts                  # Package entry point
   hooks/useFlowForm.ts      # React hook that orchestrates a full form session
   components/
     FormList.tsx             # Lists available forms
-    FormRenderer.tsx         # Multi-step form UI with progress bar
+    FormRenderer.tsx         # FlowFormForm: multi-step form UI with progress bar (router-free)
+    RoutedForm.tsx           # Wires FlowFormForm to React Router for the demo app
     FieldRenderer.tsx        # Renders individual fields by type
   App.tsx                    # Router setup
   main.tsx                   # Entry point
@@ -101,27 +114,19 @@ src/
 
 The SDK (`src/lib/flowform.ts`) is a standalone TypeScript module with zero dependencies. It wraps the FlowForm REST API using the native `fetch` API and can be used outside of React.
 
-### Endpoints
+### Methods
 
-| Method | Auth required | Description |
+| Method | Without a token | With a token |
 |---|---|---|
-| `getForms(page?)` | No | Paginated list of active forms |
-| `getForm(uuid)` | No | Single form by UUID |
-| `getFormBySlug(slug)` | No | Single form by slug |
-| `getFormSchema(uuid)` | No | Full schema — steps, fields, options, conditions |
-| `createSubmission(formUuid)` | No | Create a draft submission (public forms) |
-| `getSubmission(uuid)` | No | Submission with current field values |
-| `updateSubmission(uuid, data)` | No | Update status (`completed`, `abandoned`) or meta |
-| `storeValues(uuid, values)` | No | Upsert field values |
-| `advanceStep(uuid)` | No | Move to the next step |
-| `retreatStep(uuid)` | No | Move to the previous step |
-| `getConditions(uuid)` | No | Evaluate field visibility and required state |
+| `getForms(page?)`, `getForm(uuid)`, `getFormBySlug(slug)`, `getFormSchema(uuid)` | Public | Public |
+| `submitEndpoint(slug, data)` | `POST /api/v1/f/{slug}` | Same |
+| `createSubmission`, `getSubmission`, `updateSubmission`, `storeValues`, `advanceStep`, `retreatStep`, `getConditions` | Guest routes `/api/v1/public/submissions/*` (drafts only) | `/api/v1/submissions/*` (`submissions:read` / `submissions:write`) |
 
 ## Connecting to the FlowForm backend
 
 1. Start the FlowForm Laravel backend (`php artisan serve`).
 2. Run the migrations and seeders so you have at least one active form with steps and fields.
-3. Set `VITE_FLOWFORM_URL` in your `.env` file — no token needed for public forms.
+3. Set `VITE_FLOWFORM_URL` in your `.env` file.
 4. Start this dev server with `npm run dev`.
 
 ## Tech stack
