@@ -58,6 +58,12 @@
                     @endif
                 @endforeach
 
+                @if($actionError)
+                    <div class="rounded-md bg-red-50 p-3" role="alert">
+                        <p class="text-sm text-red-700">{{ $actionError }}</p>
+                    </div>
+                @endif
+
                 <div class="flex justify-between pt-4 border-t border-gray-100">
                     @if($this->currentStep['step_number'] > 1)
                         <button

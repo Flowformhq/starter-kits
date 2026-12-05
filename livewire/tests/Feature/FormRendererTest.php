@@ -68,3 +68,34 @@ test('an API error is shown instead of the form', function () {
         ->assertSet('loading', false)
         ->assertNotSet('error', null);
 });
+
+test('an API error on Next keeps the form and shows the message', function () {
+    $history = [];
+    $stack = GuzzleHttp\HandlerStack::create(new GuzzleHttp\Handler\MockHandler([
+        ...array_map(fn ($b) => new GuzzleHttp\Psr7\Response(200, [], json_encode($b)), mountResponses()),
+        new GuzzleHttp\Psr7\Response(422, [], json_encode(['message' => 'The email field is required.'])),
+    ]));
+    app()->instance(FlowFormHQ\LivewireStarter\Http\FlowFormClient::class, new FlowFormHQ\LivewireStarter\Http\FlowFormClient('http://flowform.test', null, ['handler' => $stack]));
+
+    Livewire::test(FormRenderer::class, ['formUuid' => 'form-uuid'])
+        ->set('values.name', 'Ada')
+        ->call('nextStep')
+        ->assertSet('actionError', 'The email field is required.')
+        ->assertSet('error', null)
+        ->assertSee('Label name')
+        ->assertSee('The email field is required.');
+});
+
+test('non-scalar values sent by a tampered request are ignored', function () {
+    $history = [];
+    fakeFlowForm([...mountResponses(), submissionFixture(), ['data' => []], ['current_step' => 2], submissionFixture(2), ['data' => []]], $history);
+
+    Livewire::test(FormRenderer::class, ['formUuid' => 'form-uuid'])
+        ->set('values.name', ['not', 'a', 'string'])
+        ->set('values.email', 'ada@example.com')
+        ->call('nextStep')
+        ->assertSet('actionError', null);
+
+    expect(json_decode((string) $history[4]['request']->getBody(), true)['values'])
+        ->toBe([['field_code' => 'email', 'value' => 'ada@example.com']]);
+});
