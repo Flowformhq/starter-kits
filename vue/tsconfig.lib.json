@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "dist-lib"
+  },
+  "include": ["src/index.ts", "src/**/*.vue", "src/vite-env.d.ts"],
+  "exclude": ["src/**/*.test.ts", "src/App.vue", "src/main.ts", "src/components/RoutedForm.vue", "src/components/FormList.vue"]
+}
