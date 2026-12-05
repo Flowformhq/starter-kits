@@ -1,0 +1,35 @@
+name: Publish npm package
+
+# Push a tag like react-v0.1.0 or vue-v0.1.0. Needs the NPM_TOKEN secret (Flowformhq/flowform#109).
+# The Livewire kit is published by Packagist from git tags (livewire-v*), with no workflow needed.
+on:
+  push:
+    tags: ['react-v*', 'vue-v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve kit and version from the tag
+        id: tag
+        run: |
+          kit="${GITHUB_REF_NAME%%-v*}"
+          version="${GITHUB_REF_NAME#*-v}"
+          test "$(jq -r .version "$kit/package.json")" = "$version" || { echo "package.json version does not match tag"; exit 1; }
+          echo "kit=$kit" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - working-directory: ${{ steps.tag.outputs.kit }}
+        run: |
+          npm ci
+          npm test --if-present
+          npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
