@@ -1,30 +1,38 @@
-import { useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useMemo, type ReactNode } from "react";
 import { FlowFormClient } from "../lib/flowform";
 import { useFlowForm } from "../hooks/useFlowForm";
 import FieldRenderer from "./FieldRenderer";
 
-interface FormRendererProps {
-  client: FlowFormClient;
+export interface BackLinkProps {
+  to: string;
+  className: string;
+  children: ReactNode;
 }
 
-export default function FormRenderer({ client }: FormRendererProps) {
-  const { uuid } = useParams<{ uuid: string }>();
-
-  if (!uuid) {
-    return <p className="p-8 text-red-600">Missing form UUID in URL.</p>;
-  }
-
-  return <FormRendererInner client={client} formUuid={uuid} />;
-}
-
-function FormRendererInner({
-  client,
-  formUuid,
-}: {
+export interface FlowFormFormProps {
   client: FlowFormClient;
   formUuid: string;
-}) {
+  /** Where the "back" links point. Omit to hide them. */
+  backTo?: string;
+  /** Render the back links with your router (defaults to a plain <a>). */
+  renderLink?: (props: BackLinkProps) => ReactNode;
+}
+
+const defaultLink = ({ to, className, children }: BackLinkProps) => (
+  <a href={to} className={className}>
+    {children}
+  </a>
+);
+
+export default function FlowFormForm({
+  client,
+  formUuid,
+  backTo,
+  renderLink = defaultLink,
+}: FlowFormFormProps) {
+  const back = (className: string, children: ReactNode) =>
+    backTo === undefined ? null : renderLink({ to: backTo, className, children });
+
   const {
     schema,
     currentStep,
@@ -70,12 +78,7 @@ function FormRendererInner({
           </div>
           <h2 className="mt-4 text-xl font-semibold text-gray-900">Form submitted!</h2>
           <p className="mt-2 text-gray-600">Thank you for your response.</p>
-          <Link
-            to="/"
-            className="mt-6 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-          >
-            Back to forms
-          </Link>
+          {back("mt-6 inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700", "Back to forms")}
         </div>
       </div>
     );
@@ -97,12 +100,7 @@ function FormRendererInner({
         <div className="max-w-md w-full bg-white rounded-lg shadow p-8">
           <h2 className="text-xl font-bold text-red-600 mb-2">Error</h2>
           <p className="text-gray-700 mb-4">{error}</p>
-          <Link
-            to="/"
-            className="text-blue-600 hover:underline text-sm"
-          >
-            &larr; Back to Forms
-          </Link>
+          {back("text-blue-600 hover:underline text-sm", "← Back to Forms")}
         </div>
       </div>
     );
@@ -116,9 +114,7 @@ function FormRendererInner({
     <div className="min-h-screen bg-gray-50 py-10 px-4">
       <div className="max-w-2xl mx-auto">
         {/* header */}
-        <Link to="/" className="text-blue-600 hover:underline text-sm">
-          &larr; Back to Forms
-        </Link>
+        {back("text-blue-600 hover:underline text-sm", "← Back to Forms")}
 
         <h1 className="text-2xl font-bold mt-4">{schema.name}</h1>
         {schema.description && (

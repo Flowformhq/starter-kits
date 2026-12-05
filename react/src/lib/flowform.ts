@@ -114,6 +114,14 @@ export interface StepResponse {
   current_step: number;
 }
 
+export interface EndpointResponse {
+  success: boolean;
+  message?: string;
+  id?: string | null;
+  error?: string;
+  errors?: Record<string, string[]>;
+}
+
 // ---- Error class ----------------------------------------------------------
 
 export class FlowFormError extends Error {
@@ -146,27 +154,33 @@ export class FlowFormClient {
 
   // -- helpers --------------------------------------------------------------
 
-  private headers(auth: boolean): Record<string, string> {
+  private headers(): Record<string, string> {
     const h: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json",
     };
-    if (auth && this.token) {
+    if (this.token) {
       h["Authorization"] = `Bearer ${this.token}`;
     }
     return h;
   }
 
+  // Without a token the client uses the guest routes, which only reach unowned drafts.
+  // With a token (server-side only: never ship one to a browser) it needs the
+  // submissions:read and submissions:write abilities.
+  private submissions(path = ""): string {
+    return `${this.token ? "/submissions" : "/public/submissions"}${path}`;
+  }
+
   private async request<T>(
     method: string,
     path: string,
-    body?: unknown,
-    auth = false
+    body?: unknown
   ): Promise<T> {
     const url = `${this.baseUrl}/api/v1${path}`;
     const init: RequestInit = {
       method,
-      headers: this.headers(auth),
+      headers: this.headers(),
     };
     if (body !== undefined) {
       init.body = JSON.stringify(body);
@@ -191,7 +205,7 @@ export class FlowFormClient {
     return res.json() as Promise<T>;
   }
 
-  // -- Public endpoints (no auth) -------------------------------------------
+  // -- Form schema (public) -------------------------------------------------
 
   async getForms(page = 1): Promise<PaginatedResponse<Form>> {
     return this.request("GET", `/forms?page=${page}`);
@@ -209,60 +223,54 @@ export class FlowFormClient {
     return this.request("GET", `/forms/${uuid}/schema`);
   }
 
-  // -- Authenticated endpoints ----------------------------------------------
+  // -- Endpoint mode: one POST, no submission lifecycle ---------------------
+
+  async submitEndpoint(
+    slug: string,
+    data: Record<string, unknown>
+  ): Promise<EndpointResponse> {
+    return this.request("POST", `/f/${encodeURIComponent(slug)}`, data);
+  }
+
+  // -- Multi-step submissions ----------------------------------------------
 
   async createSubmission(
     formUuid: string
   ): Promise<ApiResponse<Submission>> {
-    return this.request(
-      "POST",
-      "/submissions",
-      { form_uuid: formUuid },
-      true
-    );
+    return this.request("POST", this.submissions(), { form_uuid: formUuid });
   }
 
   async getSubmission(
     uuid: string
   ): Promise<ApiResponse<SubmissionDetail>> {
-    return this.request("GET", `/submissions/${uuid}`, undefined, true);
+    return this.request("GET", this.submissions(`/${uuid}`));
   }
 
   async updateSubmission(
     uuid: string,
     data: { status?: string; meta?: Record<string, unknown> | null }
   ): Promise<ApiResponse<Submission>> {
-    return this.request("PATCH", `/submissions/${uuid}`, data, true);
+    return this.request("PATCH", this.submissions(`/${uuid}`), data);
   }
 
   async storeValues(
     uuid: string,
     values: FieldValue[]
   ): Promise<ApiResponse<SubmissionDetail>> {
-    return this.request(
-      "POST",
-      `/submissions/${uuid}/values`,
-      { values },
-      true
-    );
+    return this.request("POST", this.submissions(`/${uuid}/values`), { values });
   }
 
   async advanceStep(uuid: string): Promise<StepResponse> {
-    return this.request("POST", `/submissions/${uuid}/advance`, {}, true);
+    return this.request("POST", this.submissions(`/${uuid}/advance`), {});
   }
 
   async retreatStep(uuid: string): Promise<StepResponse> {
-    return this.request("POST", `/submissions/${uuid}/retreat`, {}, true);
+    return this.request("POST", this.submissions(`/${uuid}/retreat`), {});
   }
 
   async getConditions(
     uuid: string
   ): Promise<ApiResponse<FieldState[]>> {
-    return this.request(
-      "GET",
-      `/submissions/${uuid}/conditions`,
-      undefined,
-      true
-    );
+    return this.request("GET", this.submissions(`/${uuid}/conditions`));
   }
 }
