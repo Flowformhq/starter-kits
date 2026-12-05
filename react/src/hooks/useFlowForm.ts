@@ -52,6 +52,24 @@ export function useFlowForm(
     []
   );
 
+  const refreshConditions = useCallback(
+    async (uuid?: string) => {
+      const id = uuid ?? subUuidRef.current;
+      if (!id) return;
+      try {
+        const res = await client.getConditions(id);
+        const map: Record<string, FieldState> = {};
+        for (const s of res.data) {
+          map[s.field_code] = s;
+        }
+        setFieldStates(map);
+      } catch {
+        // non-critical
+      }
+    },
+    [client]
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -94,25 +112,7 @@ export function useFlowForm(
     return () => {
       cancelled = true;
     };
-  }, [formUuid]);
-
-  const refreshConditions = useCallback(
-    async (uuid?: string) => {
-      const id = uuid ?? subUuidRef.current;
-      if (!id) return;
-      try {
-        const res = await client.getConditions(id);
-        const map: Record<string, FieldState> = {};
-        for (const s of res.data) {
-          map[s.field_code] = s;
-        }
-        setFieldStates(map);
-      } catch {
-        // non-critical
-      }
-    },
-    [client]
-  );
+  }, [client, formUuid, refreshConditions, setValuesSynced]);
 
   const setValue = useCallback(
     (fieldCode: string, value: string) => {

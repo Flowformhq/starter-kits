@@ -1,16 +1,16 @@
 <script setup lang="ts">
-import { useRoute, useRouter } from 'vue-router'
 import { useFlowForm } from '../composables/useFlowForm'
 import FieldRenderer from './FieldRenderer.vue'
 import type { FlowFormClient } from '../lib/flowform'
 
 const props = defineProps<{
   client: FlowFormClient
+  formUuid: string
+  /** Show a "Back to forms" button after completion; listen for the `back` event. */
+  showBack?: boolean
 }>()
 
-const route = useRoute()
-const router = useRouter()
-const formUuid = route.params.uuid as string
+const emit = defineEmits<{ back: [] }>()
 
 const {
   schema,
@@ -25,7 +25,7 @@ const {
   nextStep,
   prevStep,
   submitForm,
-} = useFlowForm(props.client, formUuid)
+} = useFlowForm(props.client, props.formUuid)
 
 function isLastStep(): boolean {
   if (!schema.value || !currentStep.value) return false
@@ -51,8 +51,9 @@ function isLastStep(): boolean {
     <h2 class="mt-4 text-xl font-semibold text-gray-900">Form submitted!</h2>
     <p class="mt-2 text-gray-600">Thank you for your response.</p>
     <button
+      v-if="showBack"
       class="mt-6 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
-      @click="router.push('/')"
+      @click="emit('back')"
     >
       Back to forms
     </button>
