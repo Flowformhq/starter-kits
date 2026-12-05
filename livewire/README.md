@@ -9,7 +9,13 @@ composer require flowformhq/livewire-starter
 php artisan vendor:publish --tag=flowform-starter-config   # optional
 ```
 
-> Not on Packagist yet. Until it is, add this repository as a Composer `vcs` or `path` repository.
+> Not on Packagist yet. Until it is, copy the kit into your app and use a Composer `path` repository (a `vcs` repository doesn't work, because the kit lives in a subdirectory):
+>
+> ```bash
+> npx degit Flowformhq/starter-kits/livewire packages/flowform-livewire
+> composer config repositories.flowform-livewire path packages/flowform-livewire
+> composer require flowformhq/livewire-starter:@dev
+> ```
 
 ## Configuration
 

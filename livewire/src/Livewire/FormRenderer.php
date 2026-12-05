@@ -3,6 +3,9 @@
 namespace FlowFormHQ\LivewireStarter\Livewire;
 
 use FlowFormHQ\LivewireStarter\Http\FlowFormClient;
+use GuzzleHttp\Exception\ClientException;
+use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -31,10 +34,22 @@ class FormRenderer extends Component
 
     public ?string $error = null;
 
+    public ?string $actionError = null;
+
     public function mount(string $formUuid): void
     {
         $this->formUuid = $formUuid;
         $this->init();
+    }
+
+    // Checks every entry: a nested path (values.x.0) or a whole-array update can also plant an array.
+    public function updatedValues(): void
+    {
+        foreach ($this->values as $code => $value) {
+            if ($value !== null && ! is_scalar($value)) {
+                $this->values[$code] = '';
+            }
+        }
     }
 
     public function setValue(string $fieldCode, string $value): void
@@ -44,36 +59,37 @@ class FormRenderer extends Component
 
     public function nextStep(): void
     {
-        $this->persistValues();
+        $this->attempt(function () {
+            $this->persistValues();
 
-        $uuid = $this->submissionUuid;
-        $this->client()->advanceStep($uuid);
+            $uuid = $this->submissionUuid;
+            $this->client()->advanceStep($uuid);
+            $this->submission = $this->client()->getSubmission($uuid);
 
-        $detail = $this->client()->getSubmission($uuid);
-        $this->submission = $detail;
-
-        $this->refreshConditions($uuid);
+            $this->refreshConditions($uuid);
+        });
     }
 
     public function prevStep(): void
     {
-        $uuid = $this->submissionUuid;
-        $this->client()->retreatStep($uuid);
+        $this->attempt(function () {
+            $uuid = $this->submissionUuid;
+            $this->client()->retreatStep($uuid);
+            $this->submission = $this->client()->getSubmission($uuid);
 
-        $detail = $this->client()->getSubmission($uuid);
-        $this->submission = $detail;
-
-        $this->refreshConditions($uuid);
+            $this->refreshConditions($uuid);
+        });
     }
 
     public function submitForm(): void
     {
-        $this->persistValues();
+        $this->attempt(function () {
+            $this->persistValues();
 
-        $uuid = $this->submissionUuid;
-        $this->client()->updateSubmission($uuid, ['status' => 'completed']);
+            $this->client()->updateSubmission($this->submissionUuid, ['status' => 'completed']);
 
-        $this->completed = true;
+            $this->completed = true;
+        });
     }
 
     #[Computed]
@@ -142,6 +158,7 @@ class FormRenderer extends Component
         $uuid = $this->submissionUuid;
 
         $payload = collect($this->values)
+            ->filter(fn (mixed $v) => is_scalar($v))
             ->map(fn (mixed $v) => (string) $v)
             ->filter(fn (string $v) => $v !== '')
             ->map(fn (string $v, string $code) => [
@@ -155,6 +172,25 @@ class FormRenderer extends Component
         $this->submission = $detail;
 
         $this->refreshConditions($uuid);
+    }
+
+    // Keeps the form on screen and shows the API's message (e.g. a 422) instead of a 500.
+    private function attempt(callable $action): void
+    {
+        $this->actionError = null;
+
+        try {
+            $action();
+        } catch (ClientException $e) {
+            $body = json_decode((string) $e->getResponse()->getBody(), true);
+            $this->actionError = is_array($body) && is_string($body['message'] ?? null)
+                ? $body['message']
+                : 'Something went wrong. Please try again.';
+        } catch (RequestException) {
+            $this->actionError = 'Something went wrong. Please try again.';
+        } catch (GuzzleException) {
+            $this->actionError = 'Could not reach the form service. Please try again.';
+        }
     }
 
     private function refreshConditions(string $uuid): void
