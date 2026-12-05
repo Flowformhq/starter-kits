@@ -1,66 +1,77 @@
 # flowformhq/livewire-starter
 
-Laravel Livewire starter kit for [FlowForm](https://github.com/flowformhq/flowform) — the headless form and workflow engine.
+Laravel Livewire starter kit for [FlowForm](https://github.com/Flowformhq/flowform), the open-source form backend and form engine. A Livewire component renders FlowForm's multi-step forms entirely server-side, with no JavaScript to write. It follows the same rendering contract (field type keys, submission calls) as the React and Vue kits.
 
 ## Installation
 
 ```bash
 composer require flowformhq/livewire-starter
-php artisan vendor:publish --tag=flowform-starter-config
+php artisan vendor:publish --tag=flowform-starter-config   # optional
 ```
+
+> Not on Packagist yet. Until it is, add this repository as a Composer `vcs` or `path` repository.
 
 ## Configuration
 
-Add to your `.env`:
+```ini
+FLOWFORM_URL=https://forms.example.com
+# Optional. Without a token the component uses the guest routes (unowned drafts only).
+# With one, give it only the submissions:read and submissions:write abilities.
+FLOWFORM_TOKEN=
+```
 
-```
-FLOWFORM_URL=http://localhost:8000
-FLOWFORM_TOKEN=your-sanctum-api-token
-```
+The client runs on your server, so a token here never reaches the browser. The component locks the submission it created, so visitors can't point it at another submission.
 
 ## Usage
 
-In any Blade view, render a form by its UUID:
-
 ```blade
-<livewire:flowform-starter::form-renderer formUuid="your-form-uuid" />
+<livewire:flowform-form form-uuid="your-form-uuid" />
 ```
 
-Or add a route:
+Requires Livewire 3 or 4 and Tailwind CSS. The views use Tailwind classes; publish them with `--tag=flowform-starter-views` to customise.
+
+## Agent quickstart
 
 ```php
-// routes/web.php
-Route::get('/forms/{uuid}', function ($uuid) {
-    return view('forms.show', ['uuid' => $uuid]);
-});
-```
+use FlowFormHQ\LivewireStarter\Http\FlowFormClient;
 
-```blade
-{{-- resources/views/forms/show.blade.php --}}
-<x-app-layout>
-    <livewire:flowform-starter::form-renderer :formUuid="$uuid" />
-</x-app-layout>
+$client = app(FlowFormClient::class); // FLOWFORM_URL / FLOWFORM_TOKEN from config
+
+// A. Endpoint mode: one POST to a form endpoint (contact forms, sign-ups).
+$client->submitEndpoint('contact', ['email' => 'alice@example.com', 'message' => 'Hi']);
+
+// B. Multi-step mode: schema-driven forms with steps and conditions.
+$schema = $client->getFormSchema('form-uuid')['data'];
+$uuid = $client->createSubmission($schema['uuid'])['data']['uuid'];
+$client->storeValues($uuid, [
+    ['field_code' => 'name', 'value' => 'Alice'],
+    ['field_code' => 'email', 'value' => 'alice@example.com'],
+]);
+$states = $client->getConditions($uuid)['data']; // visible/required per field
+$client->advanceStep($uuid);                     // repeat per step
+$client->updateSubmission($uuid, ['status' => 'completed']);
 ```
 
 ## Architecture
 
-- **`Http/FlowFormClient`** — Guzzle-based API client consuming the FlowForm REST API
-- **`Livewire/FormRenderer`** — Full-featured Livewire 3 component: multi-step navigation, conditional field evaluation, submission lifecycle
-- **Blade views** — Tailwind-styled field renderer supporting all FlowForm field types
+- **`Http/FlowFormClient`**: Guzzle client for the FlowForm REST API. It is bound in the container from config.
+- **`Livewire/FormRenderer`** (`flowform-form`): multi-step navigation, server-evaluated conditions, submission lifecycle.
+- **Blade views**: field renderer for every engine field type: `text-input`, `email-input`, `number-input`, `textarea-input`, `select-input`, `checkbox-input`, `radio-input`, `date-input`, `file-input` (not uploaded through the API in this kit), `heading-display`, `paragraph-display`.
 
-### Supported field types
+## Tests
 
-`text-input`, `email-input`, `number-input`, `textarea-input`, `select-input`, `checkbox-input`, `radio-input`, `date-input`, `file-input`, `heading-display`, `paragraph-display`
+```bash
+composer install
+vendor/bin/pest
+```
 
-### Conditional logic
-
-Conditions are evaluated server-side by the FlowForm engine. The Livewire component fetches field visibility/required states after every step change and value persist. Hidden fields are not rendered.
+The end-to-end test runs against a real instance when `FLOWFORM_E2E_URL` and `FLOWFORM_E2E_FORM_UUID` are set. `FLOWFORM_E2E_TOKEN` (`submissions:read`) is optional and only used to verify the stored values.
 
 ## Requirements
 
 - PHP 8.2+
-- Laravel 11+ / 12+ / 13+
-- Livewire 3+
+- Laravel 11, 12 or 13
+- Livewire 3 or 4
 - A running FlowForm server
 
 ## License

@@ -1,16 +1,24 @@
 {
     "name": "flowformhq/livewire-starter",
-    "description": "Laravel Livewire starter kit for FlowForm — headless form and workflow engine",
+    "description": "Laravel Livewire starter kit for FlowForm \u2014 headless form and workflow engine",
     "type": "library",
     "license": "MIT",
-    "keywords": ["flowform", "laravel", "livewire", "forms", "surveys"],
+    "keywords": [
+        "flowform",
+        "laravel",
+        "livewire",
+        "forms",
+        "surveys"
+    ],
     "authors": [
-        { "name": "FlowFormHQ" }
+        {
+            "name": "FlowFormHQ"
+        }
     ],
     "require": {
         "php": "^8.2",
         "laravel/framework": "^11.0|^12.0|^13.0",
-        "livewire/livewire": "^3.0",
+        "livewire/livewire": "^3.0|^4.0",
         "guzzlehttp/guzzle": "^7.0"
     },
     "autoload": {
@@ -24,5 +32,23 @@
                 "FlowFormHQ\\LivewireStarter\\LivewireStarterServiceProvider"
             ]
         }
-    }
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "FlowFormHQ\\LivewireStarter\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "pest"
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "minimum-stability": "stable"
 }
