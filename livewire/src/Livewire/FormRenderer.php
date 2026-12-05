@@ -3,7 +3,6 @@
 namespace FlowFormHQ\LivewireStarter\Livewire;
 
 use FlowFormHQ\LivewireStarter\Http\FlowFormClient;
-use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -14,6 +13,11 @@ class FormRenderer extends Component
     public string $formUuid = '';
 
     public ?array $schema = null;
+
+    // Locked: the server may hold an API token, so visitors must not be able to point the
+    // component at another submission.
+    #[Locked]
+    public ?string $submissionUuid = null;
 
     public ?array $submission = null;
 
@@ -27,12 +31,9 @@ class FormRenderer extends Component
 
     public ?string $error = null;
 
-    private FlowFormClient $client;
-
     public function mount(string $formUuid): void
     {
         $this->formUuid = $formUuid;
-        $this->client = $this->getClient();
         $this->init();
     }
 
@@ -45,10 +46,10 @@ class FormRenderer extends Component
     {
         $this->persistValues();
 
-        $uuid = $this->submission['data']['uuid'];
-        $this->client->advanceStep($uuid);
+        $uuid = $this->submissionUuid;
+        $this->client()->advanceStep($uuid);
 
-        $detail = $this->client->getSubmission($uuid);
+        $detail = $this->client()->getSubmission($uuid);
         $this->submission = $detail;
 
         $this->refreshConditions($uuid);
@@ -56,10 +57,10 @@ class FormRenderer extends Component
 
     public function prevStep(): void
     {
-        $uuid = $this->submission['data']['uuid'];
-        $this->client->retreatStep($uuid);
+        $uuid = $this->submissionUuid;
+        $this->client()->retreatStep($uuid);
 
-        $detail = $this->client->getSubmission($uuid);
+        $detail = $this->client()->getSubmission($uuid);
         $this->submission = $detail;
 
         $this->refreshConditions($uuid);
@@ -69,8 +70,8 @@ class FormRenderer extends Component
     {
         $this->persistValues();
 
-        $uuid = $this->submission['data']['uuid'];
-        $this->client->updateSubmission($uuid, ['status' => 'completed']);
+        $uuid = $this->submissionUuid;
+        $this->client()->updateSubmission($uuid, ['status' => 'completed']);
 
         $this->completed = true;
     }
@@ -114,11 +115,11 @@ class FormRenderer extends Component
     private function init(): void
     {
         try {
-            $this->schema = $this->client->getFormSchema($this->formUuid);
-            $sub = $this->client->createSubmission($this->formUuid);
+            $this->schema = $this->client()->getFormSchema($this->formUuid);
+            $sub = $this->client()->createSubmission($this->formUuid);
 
-            $uuid = $sub['data']['uuid'];
-            $detail = $this->client->getSubmission($uuid);
+            $uuid = $this->submissionUuid = $sub['data']['uuid'];
+            $detail = $this->client()->getSubmission($uuid);
 
             $this->submission = $detail;
 
@@ -138,9 +139,10 @@ class FormRenderer extends Component
 
     private function persistValues(): void
     {
-        $uuid = $this->submission['data']['uuid'];
+        $uuid = $this->submissionUuid;
 
         $payload = collect($this->values)
+            ->map(fn (mixed $v) => (string) $v)
             ->filter(fn (string $v) => $v !== '')
             ->map(fn (string $v, string $code) => [
                 'field_code' => $code,
@@ -149,7 +151,7 @@ class FormRenderer extends Component
             ->values()
             ->all();
 
-        $detail = $this->client->storeValues($uuid, $payload);
+        $detail = $this->client()->storeValues($uuid, $payload);
         $this->submission = $detail;
 
         $this->refreshConditions($uuid);
@@ -158,7 +160,7 @@ class FormRenderer extends Component
     private function refreshConditions(string $uuid): void
     {
         try {
-            $res = $this->client->getConditions($uuid);
+            $res = $this->client()->getConditions($uuid);
             $map = [];
             foreach ($res['data'] ?? [] as $fs) {
                 $map[$fs['field_code']] = $fs;
@@ -169,11 +171,8 @@ class FormRenderer extends Component
         }
     }
 
-    private function getClient(): FlowFormClient
+    private function client(): FlowFormClient
     {
-        return new FlowFormClient(
-            config('flowform-starter.url'),
-            config('flowform-starter.token'),
-        );
+        return app(FlowFormClient::class);
     }
 }

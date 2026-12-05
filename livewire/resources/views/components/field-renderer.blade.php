@@ -48,7 +48,7 @@
                 id="{{ $field['code'] }}"
                 value="1"
                 @if($value === '1') checked @endif
-                wire:click="setValue('{{ $field['code'] }}', $event.target.checked ? '1' : '0')"
+                wire:click="setValue(@js($field['code']), $event.target.checked ? '1' : '0')"
                 class="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
             />
             <label for="{{ $field['code'] }}" class="text-sm text-gray-700">
@@ -71,7 +71,7 @@
                         id="{{ $field['code'] }}_{{ $opt['value'] }}"
                         value="{{ $opt['value'] }}"
                         @if($value === $opt['value']) checked @endif
-                        wire:click="setValue('{{ $field['code'] }}', '{{ $opt['value'] }}')"
+                        wire:click="setValue(@js($field['code']), @js($opt['value']))"
                         class="h-4 w-4 border-gray-300 text-indigo-600 focus:ring-indigo-500"
                     />
                     <label for="{{ $field['code'] }}_{{ $opt['value'] }}" class="text-sm text-gray-700">{{ $opt['label'] }}</label>
