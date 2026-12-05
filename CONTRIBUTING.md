@@ -13,10 +13,15 @@ Thanks for helping improve FlowForm. This repository holds the official starter 
 
 ```bash
 cd react   # or vue
-npm install
-npm run build
-# livewire: composer validate (from livewire/)
+npm ci
+npm run lint && npm test && npm run build
+
+cd livewire
+composer install
+vendor/bin/pest
 ```
+
+CI runs the same checks for every kit (`.github/workflows/ci.yml`).
 
 By participating you agree to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Report security issues privately as described in [SECURITY.md](SECURITY.md).
 
